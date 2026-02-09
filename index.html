@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Study Planner" />
+  <meta name="theme-color" content="#34C759" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Study Planner</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif; background: #fff; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
+    #root { min-height: 100vh; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+    select { -webkit-appearance: none; appearance: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+  <script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// 英語は5つのサブカテゴリ。parentで英語グループを示す
+const SUBJECTS = [
+  { id: "eng_vocab", name: "英単語", color: "#3B82F6", icon: "", parent: "english" },
+  { id: "eng_idiom", name: "英熟語", color: "#6366f1", icon: "", parent: "english" },
+  { id: "eng_grammar", name: "英文法", color: "#0891b2", icon: "", parent: "english" },
+  { id: "eng_interpret", name: "英文解釈", color: "#7c3aed", icon: "", parent: "english" },
+  { id: "eng_reading", name: "英語長文", color: "#0ea5e9", icon: "", parent: "english" },
+  { id: "math", name: "数学", color: "#F59E0B" },
+  { id: "chemistry", name: "化学", color: "#10B981" },
+  { id: "biology", name: "生物", color: "#EC4899" },
+];
+
+// ─── Apple風SVGアイコン ───
+const I = { s: { display: "inline-block", verticalAlign: "middle" } };
+
+const TrashIcon = ({ size = 16, color = "currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <path d="M4 6H20" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M8 6V4.5C8 3.67 8.67 3 9.5 3H14.5C15.33 3 16 3.67 16 4.5V6" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M5.5 6L6.5 20C6.56 20.83 7.26 21.5 8.1 21.5H15.9C16.74 21.5 17.44 20.83 17.5 20L18.5 6" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <line x1="10" y1="10" x2="10" y2="17.5" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+    <line x1="14" y1="10" x2="14" y2="17.5" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+  </svg>
+);
+
+const TotalTimeIcon = ({ size = 24, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <circle cx="11" cy="13" r="8" stroke={color} strokeWidth="1.5" />
+    <path d="M11 9V13.5L14 15.5" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M11 5V4" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="19" cy="6" r="4.5" fill="white" stroke="none" />
+    <path d="M16.5 6H21.5" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M19 3.5V8.5" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+const BarChartIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="4" y="13" width="3" height="8" rx="1" stroke={color} strokeWidth="1.5" />
+    <rect x="10.5" y="8" width="3" height="13" rx="1" stroke={color} strokeWidth="1.5" />
+    <rect x="17" y="3" width="3" height="18" rx="1" stroke={color} strokeWidth="1.5" />
+  </svg>
+);
+
+const CalendarOneIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="4" width="18" height="17" rx="3" stroke={color} strokeWidth="1.5" fill="none" />
+    <path d="M3 9H21" stroke={color} strokeWidth="1.5" />
+    <path d="M8 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M16 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <text x="12" y="17.5" textAnchor="middle" fill={color} fontSize="9" fontWeight="800" fontFamily="sans-serif">1</text>
+  </svg>
+);
+
+const CalendarIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="4" width="18" height="17" rx="3" stroke={color} strokeWidth="1.5" />
+    <path d="M3 9H21" stroke={color} strokeWidth="1.5" />
+    <path d="M8 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M16 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="8" cy="13" r="1" fill={color} />
+    <circle cx="12" cy="13" r="1" fill={color} />
+    <circle cx="16" cy="13" r="1" fill={color} />
+    <circle cx="8" cy="17" r="1" fill={color} />
+    <circle cx="12" cy="17" r="1" fill={color} />
+  </svg>
+);
+
+const TimerIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <circle cx="12" cy="13" r="9" stroke={color} strokeWidth="1.5" />
+    <path d="M12 7V13L15.5 15.5" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M10 2H14" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const CheckSquareIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="3" width="18" height="18" rx="4" stroke={color} strokeWidth="1.5" />
+    <path d="M8 12L11 15L16 9" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const TrophyIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <path d="M8 2H16V9C16 11.2 14.2 13 12 13C9.8 13 8 11.2 8 9V2Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M8 4H5C4.45 4 4 4.45 4 5V6C4 7.66 5.34 9 7 9H8" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M16 4H19C19.55 4 20 4.45 20 5V6C20 7.66 18.66 9 17 9H16" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M12 13V16" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M8 19H16" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M9 16H15V19H9Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
+
+const PencilIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <path d="M16.5 3.5L20.5 7.5L7.5 20.5H3.5V16.5L16.5 3.5Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M14 6L18 10" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const NoteIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="4" y="2" width="16" height="20" rx="3" stroke={color} strokeWidth="1.5" />
+    <path d="M8 7H16" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M8 11H16" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M8 15H13" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const CalendarWeekIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="4" width="18" height="17" rx="3" stroke={color} strokeWidth="1.5" />
+    <path d="M3 9H21" stroke={color} strokeWidth="1.5" />
+    <path d="M8 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M16 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M7 13H17" stroke={color} strokeWidth="1.3" strokeLinecap="round" opacity="0.5" />
+    <path d="M7 16.5H17" stroke={color} strokeWidth="1.3" strokeLinecap="round" opacity="0.5" />
+  </svg>
+);
+
+const CalendarMonthIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="4" width="18" height="17" rx="3" stroke={color} strokeWidth="1.5" />
+    <path d="M3 9H21" stroke={color} strokeWidth="1.5" />
+    <path d="M8 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M16 2V5" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const ClipboardIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="5" y="3" width="14" height="18" rx="2.5" stroke={color} strokeWidth="1.5" />
+    <path d="M9 2.5H15V4.5C15 5.05 14.55 5.5 14 5.5H10C9.45 5.5 9 5.05 9 4.5V2.5Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M9 10H15" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M9 13.5H15" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M9 17H12" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const RefreshIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <path d="M4 12C4 7.58 7.58 4 12 4C14.5 4 16.73 5.13 18.19 6.93L19.5 5V10H14.5L16.29 8.21C15.17 6.85 13.68 6 12 6C8.69 6 6 8.69 6 12" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M20 12C20 16.42 16.42 20 12 20C9.5 20 7.27 18.87 5.81 17.07L4.5 19V14H9.5L7.71 15.79C8.83 17.15 10.32 18 12 18C15.31 18 18 15.31 18 12" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const PartyIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <path d="M4 20L7 8L16 17L4 20Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M7 8L10.5 14.5" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+    <circle cx="15" cy="5" r="1.5" stroke={color} strokeWidth="1.3" />
+    <path d="M18 3V6" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M20 8H17" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+    <circle cx="20" cy="12" r="1" fill={color} />
+    <circle cx="13" cy="3" r="0.8" fill={color} />
+  </svg>
+);
+
+const CheckCircleIcon = ({ size = 20, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <circle cx="12" cy="12" r="9.5" stroke={color} strokeWidth="1.5" />
+    <path d="M8 12L11 15L16 9" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const SquareIcon = ({ size = 16, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="3" width="18" height="18" rx="4" stroke={color} strokeWidth="1.5" />
+  </svg>
+);
+
+const SquareCheckIcon = ({ size = 16, color = "#333" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={I.s}>
+    <rect x="3" y="3" width="18" height="18" rx="4" stroke={color} strokeWidth="1.5" fill={color} opacity="0.1" />
+    <path d="M8 12L11 15L16 9" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const renderIcon = (subj, sizePx) => {
+  if (!subj) return null;
+  const s = sizePx || 8;
+  return <span style={{ display: "inline-block", width: s, height: s, borderRadius: "50%", background: subj.color, flexShrink: 0 }} />;
+};
+const REVIEW_INTERVALS = [
+  { days: 1, label: "翌日（1回目復習）" },
+  { days: 7, label: "1週間後（2回目復習）" },
+  { days: 28, label: "4週間後（3回目復習）" },
+  { days: 84, label: "約3ヶ月後（4回目復習）" },
+];
+
+function getReviewDates(studyDate) {
+  const base = new Date(studyDate);
+  return REVIEW_INTERVALS.map(r => {
+    const d = new Date(base);
+    d.setDate(d.getDate() + r.days);
+    return { date: dateStr(d), label: r.label, days: r.days };
+  });
+}
+
+const ENGLISH_IDS = SUBJECTS.filter(s => s.parent === "english").map(s => s.id);
+const ENGLISH_GROUP = { id: "english", name: "英語（合計）", color: "#3B82F6" };
+
+const DAYS_JP = ["日", "月", "火", "水", "木", "金", "土"];
+const MONTHS_JP = ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+
+function generateId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function formatTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return `${h.toString().padStart(2,"0")}:${m.toString().padStart(2,"0")}:${s.toString().padStart(2,"0")}`;
+}
+
+function formatTimeShort(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return `${h}時間${m}分`;
+  return `${m}分`;
+}
+
+function getToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function getCalendarDays(year, month) {
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const days = [];
+  const startDay = firstDay.getDay();
+  for (let i = 0; i < startDay; i++) {
+    days.push({ date: new Date(year, month, -startDay + i + 1), currentMonth: false });
+  }
+  for (let i = 1; i <= lastDay.getDate(); i++) {
+    days.push({ date: new Date(year, month, i), currentMonth: true });
+  }
+  const remaining = 42 - days.length;
+  for (let i = 1; i <= remaining; i++) {
+    days.push({ date: new Date(year, month + 1, i), currentMonth: false });
+  }
+  return days;
+}
+
+function dateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function loadData(key, fallback) {
+  try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
+}
+function saveData(key, data) {
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
+}
+
+function findSubject(id) { if (id === "english") return ENGLISH_GROUP; return SUBJECTS.find(s => s.id === id); }
+function isEnglish(id) { return ENGLISH_IDS.includes(id); }
+
+const T = {
+  bg: "#ffffff", card: "#ffffff", cardBorder: "rgba(0,0,0,0.06)", formBg: "#fafafa",
+  accent: "#34C759", accentLight: "#d1f5d9", accentBg: "rgba(52,199,89,0.08)",
+  text: "#1c1c1e", textSub: "#3a3a3c", textMuted: "#8e8e93", textFaint: "#c7c7cc",
+  inputBg: "#f2f2f7", inputBorder: "rgba(0,0,0,0.1)", barBg: "rgba(118,118,128,0.12)",
+  red: "#FF3B30", blue: "#007AFF",
+  shadow: "0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04)",
+  shadowLg: "0 2px 8px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.06)",
+};
+
+const navBtnStyle = { background: T.barBg, border: "none", color: T.textSub, fontSize: 16, padding: "8px 14px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit", transition: "all 0.15s" };
+const labelStyle = { display: "block", fontSize: 12, color: T.textMuted, fontWeight: 500, marginBottom: 6, letterSpacing: 0.2 };
+const inputStyle = { width: "100%", padding: "11px 14px", borderRadius: 12, border: `1px solid ${T.inputBorder}`, background: T.inputBg, color: T.text, fontSize: 15, outline: "none", fontFamily: "inherit", boxSizing: "border-box", overflow: "hidden", transition: "border-color 0.2s" };
+const timerBtnStyle = { padding: "14px 24px", borderRadius: 14, border: "none", boxShadow: T.shadow, color: "#fff", fontWeight: 600, fontSize: 15, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s" };
+
+// 科目選択コンポーネント（英語グループ表示付き）
+function SubjectSelect({ value, onChange, style: st }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const selected = findSubject(value);
+  const engSubs = SUBJECTS.filter(s => s.parent === "english");
+  const otherSubs = SUBJECTS.filter(s => !s.parent);
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const baseStyle = st || inputStyle;
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <button type="button" onClick={() => setOpen(!open)} style={{ ...baseStyle, width: "100%", display: "flex", alignItems: "center", gap: 6, cursor: "pointer", textAlign: "left" }}>
+        <span style={{ display: "inline-flex", alignItems: "center" }}>{renderIcon(selected, 8)}</span>
+        <span>{selected?.name}</span>
+        <span style={{ marginLeft: "auto", fontSize: 10, color: T.textMuted }}>▼</span>
+      </button>
+      {open && (
+        <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 50, background: T.card, border: "none", borderRadius: 12, marginTop: 4, boxShadow: T.shadowLg, maxHeight: 260, overflowY: "auto" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, padding: "8px 12px 4px" }}>英語</div>
+          <button type="button" onClick={() => { onChange("english"); setOpen(false); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 12px", border: "none", background: value === "english" ? T.accentLight : "transparent", cursor: "pointer", fontSize: 13, color: T.text, fontFamily: "inherit", textAlign: "left" }}>
+            <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: ENGLISH_GROUP.color }} />
+            <span style={{ fontWeight: value === "english" ? 700 : 500 }}>英語（合計）</span>
+          </button>
+          {engSubs.map(s => (
+            <button key={s.id} type="button" onClick={() => { onChange(s.id); setOpen(false); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 12px 8px 24px", border: "none", background: value === s.id ? T.accentLight : "transparent", cursor: "pointer", fontSize: 13, color: T.text, fontFamily: "inherit", textAlign: "left" }}>
+              <span style={{ display: "inline-flex", alignItems: "center" }}>{renderIcon(s, 8)}</span>
+              <span style={{ fontWeight: value === s.id ? 700 : 500 }}>{s.name}</span>
+            </button>
+          ))}
+          <div style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, padding: "8px 12px 4px", borderTop: `1px solid ${T.inputBorder}` }}>その他科目</div>
+          {otherSubs.map(s => (
+            <button key={s.id} type="button" onClick={() => { onChange(s.id); setOpen(false); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 12px", border: "none", background: value === s.id ? T.accentLight : "transparent", cursor: "pointer", fontSize: 13, color: T.text, fontFamily: "inherit", textAlign: "left" }}>
+              <span style={{ display: "inline-flex", alignItems: "center" }}>{renderIcon(s, 8)}</span>
+              <span style={{ fontWeight: value === s.id ? 700 : 500 }}>{s.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── TabBar ───
+function TabBar({ active, onChange }) {
+  const tabs = [
+    { id: "calendar", label: "カレンダー", icon: "calendar", color: "#34C759" },
+    { id: "timer", label: "タイマー", icon: "timer", color: "#007AFF" },
+    { id: "todo", label: "Todo", icon: "checksquare", color: "#FF9500" },
+    { id: "goals", label: "目標", icon: "trophy", color: "#AF52DE" },
+    { id: "stats", label: "記録", icon: "pencil", color: "#FF2D55" },
+  ];
+  return (
+    <div style={{ display: "flex", gap: 0, background: T.barBg, borderRadius: 12, padding: 3, marginBottom: 24 }}>
+      {tabs.map(t => {
+        const isActive = active === t.id;
+        const iconColor = isActive ? t.color : "#9ca3af";
+        return (
+          <button key={t.id} onClick={() => onChange(t.id)} style={{
+            flex: 1, padding: "8px 2px", border: "none", borderRadius: 9, cursor: "pointer",
+            background: isActive ? T.card : "transparent",
+            color: isActive ? t.color : T.textMuted,
+            fontWeight: isActive ? 600 : 400, fontSize: 10, transition: "all 0.2s",
+            boxShadow: isActive ? "0 1px 4px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.04)" : "none", fontFamily: "inherit",
+          }}>
+            <div style={{ marginBottom: 2 }}>{{
+                calendar: <CalendarIcon size={20} color={iconColor} />,
+                timer: <TimerIcon size={20} color={iconColor} />,
+                checksquare: <CheckSquareIcon size={20} color={iconColor} />,
+                trophy: <TrophyIcon size={20} color={iconColor} />,
+                pencil: <PencilIcon size={20} color={iconColor} />,
+              }[t.icon]}</div>{t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Calendar ───
+function Calendar({ schedules, studyLogs, selectedDate, onSelectDate, onAddSchedule, onDeleteSchedule, onUpdateSchedule }) {
+  const today = new Date();
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [showForm, setShowForm] = useState(false);
+  const [formData, setFormData] = useState({ subject: "eng_vocab", startTime: "09:00", endTime: "10:00", note: "" });
+  const [editingId, setEditingId] = useState(null);
+  const [editData, setEditData] = useState({ subject: "", startTime: "", endTime: "", note: "" });
+
+  const days = getCalendarDays(viewYear, viewMonth);
+  const todayStr = getToday();
+  const prevMonth = () => { if (viewMonth === 0) { setViewYear(viewYear-1); setViewMonth(11); } else setViewMonth(viewMonth-1); };
+  const nextMonth = () => { if (viewMonth === 11) { setViewYear(viewYear+1); setViewMonth(0); } else setViewMonth(viewMonth+1); };
+  const goToday = () => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); onSelectDate(todayStr); };
+
+  const handleAdd = () => {
+    onAddSchedule({ id: generateId(), date: selectedDate, ...formData });
+    setShowForm(false);
+    setFormData({ subject: "eng_vocab", startTime: "09:00", endTime: "10:00", note: "" });
+  };
+
+  const daySchedules = schedules.filter(s => s.date === selectedDate);
+  const dayLogs = studyLogs.filter(l => l.date === selectedDate);
+  const dayTotal = dayLogs.reduce((sum, l) => sum + l.duration, 0);
+
+  const getDateIndicators = (ds) => {
+    const sc = schedules.filter(s => s.date === ds);
+    const hasReview = sc.some(s => s.isReview);
+    const unique = [...new Set(sc.filter(s => !s.isReview).map(s => s.subject))];
+    const colors = unique.slice(0, 2).map(sid => findSubject(sid)?.color || "#6B7280");
+    if (hasReview) colors.push("#3b82f6");
+    return colors.slice(0, 3);
+  };
+
+  const yearOptions = [];
+  for (let y = today.getFullYear() - 2; y <= today.getFullYear() + 3; y++) yearOptions.push(y);
+  const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+
+  const selectStyle = { padding: "8px 12px", borderRadius: 10, border: "none", background: T.barBg, color: T.text, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", WebkitAppearance: "none", appearance: "none", textAlign: "center" };
+
+  return (
+    <div>
+      {/* 年月セレクト + 矢印 + 今日ボタン */}
+      <div style={{ background: T.card, borderRadius: 16, padding: 16, marginBottom: 16, border: "none", boxShadow: T.shadow }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, position: "relative" }}>
+          <button onClick={prevMonth} style={{ ...navBtnStyle, padding: "8px 12px", fontSize: 14, minHeight: 40 }}>◀</button>
+          <select value={viewYear} onChange={e => setViewYear(parseInt(e.target.value))} style={{ ...selectStyle, flex: "0 0 auto" }}>
+            {yearOptions.map(y => <option key={y} value={y}>{y}年</option>)}
+          </select>
+          <select value={viewMonth} onChange={e => setViewMonth(parseInt(e.target.value))} style={{ ...selectStyle, flex: "0 0 auto" }}>
+            {MONTHS_JP.map((m, i) => <option key={i} value={i}>{m}</option>)}
+          </select>
+          <button onClick={nextMonth} style={{ ...navBtnStyle, padding: "8px 12px", fontSize: 14, minHeight: 40 }}>▶</button>
+        </div>
+        {!isCurrentMonth && (
+          <div style={{ textAlign: "center", marginTop: 10 }}>
+            <button onClick={goToday} style={{
+              padding: "8px 20px", borderRadius: 10, border: "none",
+              background: T.accent, color: "#fff", fontSize: 12, fontWeight: 700,
+              cursor: "pointer", fontFamily: "inherit", minHeight: 36,
+            }}>今日に戻る</button>
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 6 }}>
+        {DAYS_JP.map((d, i) => (
+          <div key={d} style={{ textAlign: "center", fontSize: 12, fontWeight: 700, padding: "6px 0", color: i === 0 ? T.red : i === 6 ? T.blue : T.textMuted }}>{d}</div>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 20 }}>
+        {days.map((day, idx) => {
+          const ds = dateStr(day.date);
+          const isToday = ds === todayStr;
+          const isSelected = ds === selectedDate;
+          const indicators = getDateIndicators(ds);
+          const dow = day.date.getDay();
+          return (
+            <button key={idx} onClick={() => onSelectDate(ds)} style={{
+              position: "relative", padding: "10px 4px 14px", border: "none", borderRadius: 12, cursor: "pointer",
+              background: isSelected ? T.accentBg : isToday ? T.accentBg : "transparent",
+              color: !day.currentMonth ? T.textFaint : dow === 0 ? T.red : dow === 6 ? T.blue : T.text,
+              fontWeight: isToday ? 800 : 500, fontSize: 14,
+              outline: isSelected ? `2px solid ${T.accent}` : "none", transition: "all 0.15s", fontFamily: "inherit",
+            }}>
+              {isToday && <div style={{ position: "absolute", top: 2, right: 2, width: 6, height: 6, borderRadius: "50%", background: T.accent }} />}
+              {day.date.getDate()}
+              {indicators.length > 0 && (
+                <div style={{ display: "flex", gap: 2, justifyContent: "center", marginTop: 3 }}>
+                  {indicators.map((c, i) => <div key={i} style={{ width: 5, height: 5, borderRadius: "50%", background: c }} />)}
+                </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ background: T.card, borderRadius: 16, padding: 20, border: "none", boxShadow: T.shadow }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <div>
+            <span style={{ fontSize: 16, fontWeight: 700, color: T.text }}>{selectedDate.replace(/-/g, "/")}</span>
+            {dayTotal > 0 && <span style={{ marginLeft: 12, fontSize: 13, color: T.accent }}>計 {formatTimeShort(dayTotal)}</span>}
+          </div>
+          <button onClick={() => setShowForm(!showForm)} style={{
+            background: T.accent, color: "#fff", border: "none", borderRadius: 10,
+            padding: "8px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+          }}>{showForm ? "✕ 閉じる" : "＋ 追加"}</button>
+        </div>
+
+        {showForm && (
+          <div style={{ background: T.formBg, borderRadius: 14, padding: 18, marginBottom: 16, border: "none", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.04)" }}>
+            <div style={{ marginBottom: 10 }}>
+              <div style={{ marginBottom: 10 }}><label style={labelStyle}>科目</label><SubjectSelect value={formData.subject} onChange={v => setFormData({...formData, subject: v})} /></div>
+              <div style={{ marginBottom: 10 }}><label style={labelStyle}>メモ</label><input value={formData.note} onChange={e => setFormData({...formData, note: e.target.value})} placeholder="内容メモ" style={inputStyle} /></div>
+              <div style={{ display: "flex", gap: 16 }}>
+                <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}><label style={labelStyle}>開始</label><input type="time" value={formData.startTime} onChange={e => setFormData({...formData, startTime: e.target.value})} style={{...inputStyle, padding: "10px 4px"}} /></div>
+                <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}><label style={labelStyle}>終了</label><input type="time" value={formData.endTime} onChange={e => setFormData({...formData, endTime: e.target.value})} style={{...inputStyle, padding: "10px 4px"}} /></div>
+              </div>
+            </div>
+            <button onClick={handleAdd} style={{ width: "100%", padding: 12, border: "none", borderRadius: 12, background: T.accent, color: "#fff", fontWeight: 600, fontSize: 15, cursor: "pointer", fontFamily: "inherit" }}>スケジュールを追加</button>
+          </div>
+        )}
+
+        {daySchedules.length === 0 && !showForm && <div style={{ color: T.textMuted, textAlign: "center", padding: 20, fontSize: 14 }}>予定はありません</div>}
+
+        {daySchedules.sort((a, b) => (a.startTime||"").localeCompare(b.startTime||"")).map(s => {
+          const subj = findSubject(s.subject);
+          const isRev = s.isReview;
+          const isEditing = editingId === s.id;
+          
+          if (isEditing) {
+            return (
+              <div key={s.id} style={{ background: T.formBg, borderRadius: 12, padding: 16, marginBottom: 8, borderLeft: `4px solid ${isRev ? "#3b82f6" : subj?.color || "#6B7280"}` }}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={labelStyle}>科目</label>
+                  <SubjectSelect value={editData.subject} onChange={v => setEditData({...editData, subject: v})} />
+                </div>
+                <div style={{ display: "flex", gap: 12, marginBottom: 10 }}>
+                  <div style={{ flex: 1 }}><label style={labelStyle}>開始</label><input type="time" value={editData.startTime} onChange={e => setEditData({...editData, startTime: e.target.value})} style={{...inputStyle, padding: "10px 4px"}} /></div>
+                  <div style={{ flex: 1 }}><label style={labelStyle}>終了</label><input type="time" value={editData.endTime} onChange={e => setEditData({...editData, endTime: e.target.value})} style={{...inputStyle, padding: "10px 4px"}} /></div>
+                </div>
+                <div style={{ marginBottom: 10 }}><label style={labelStyle}>メモ</label><input value={editData.note} onChange={e => setEditData({...editData, note: e.target.value})} placeholder="メモ" style={inputStyle} /></div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button onClick={() => { onUpdateSchedule(s.id, editData); setEditingId(null); }} style={{ flex: 1, padding: 10, border: "none", borderRadius: 10, background: T.accent, color: "#fff", fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>保存</button>
+                  <button onClick={() => setEditingId(null)} style={{ flex: 1, padding: 10, border: "none", borderRadius: 10, background: T.barBg, color: T.textSub, fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>キャンセル</button>
+                </div>
+              </div>
+            );
+          }
+          
+          return (
+            <div key={s.id} style={{
+              display: "flex", alignItems: "center", gap: 12,
+              background: isRev ? "rgba(59,130,246,0.06)" : T.formBg,
+              borderRadius: 12, padding: "12px 16px", marginBottom: 8,
+              borderLeft: `4px solid ${isRev ? "#3b82f6" : subj?.color || "#6B7280"}`,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22 }}>{isRev ? <RefreshIcon size={18} color={T.blue} /> : renderIcon(subj, 10)}</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontWeight: 700, color: T.text, fontSize: 14 }}>{subj?.name}</span>
+                  {isRev && <span style={{ fontSize: 10, fontWeight: 700, color: "#3b82f6", background: "rgba(59,130,246,0.1)", padding: "2px 6px", borderRadius: 4 }}>復習</span>}
+                </div>
+                <div style={{ color: T.textSub, fontSize: 12 }}>
+                  {s.startTime && s.endTime ? `${s.startTime} ~ ${s.endTime}` : <span style={{ color: T.textMuted, fontStyle: "italic" }}>時間未定</span>}
+                  {s.note && <span style={{ marginLeft: 8, color: isRev ? "#3b82f6" : T.textMuted }}>• {s.note}</span>}
+                </div>
+              </div>
+              <button onClick={() => { setEditingId(s.id); setEditData({ subject: s.subject, startTime: s.startTime || "", endTime: s.endTime || "", note: s.note || "" }); }} style={{ background: "none", border: "none", color: T.textMuted, cursor: "pointer", padding: 4, fontFamily: "inherit" }}><PencilIcon size={14} /></button>
+              <button onClick={() => onDeleteSchedule(s.id)} style={{ background: "none", border: "none", color: T.textMuted, cursor: "pointer", fontSize: 16, padding: 4, fontFamily: "inherit" }}>✕</button>
+            </div>
+          );
+        })}
+
+        {dayLogs.length > 0 && (
+          <div style={{ marginTop: 12, borderTop: `1px solid ${T.inputBorder}`, paddingTop: 12 }}>
+            <div style={{ fontSize: 12, color: T.textMuted, fontWeight: 600, marginBottom: 8, display: "flex", alignItems: "center", gap: 4 }}><NoteIcon size={14} color="#9ca3af" /> 学習記録</div>
+            {dayLogs.map((l, i) => {
+              const subj = findSubject(l.subject);
+              return (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", fontSize: 13, color: T.textSub }}>
+                  <span style={{ display: "inline-flex", alignItems: "center" }}>{renderIcon(subj, 6)}</span>
+                  <span style={{ color: subj?.color, fontWeight: 600 }}>{subj?.name}</span>
+                  <span style={{ marginLeft: "auto" }}>{formatTimeShort(l.duration)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Timer ───
+function Timer({ onSaveLog, onAddSchedules }) {
+  const [selectedSubject, setSelectedSubject] = useState("eng_vocab");
+  const [isRunning, setIsRunning] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [reviewSuggestion, setReviewSuggestion] = useState(null);
+  const intervalRef = useRef(null);
+  const startTimeRef = useRef(null);
+  const originalTitle = useRef(document.title);
+
+  useEffect(() => {
+    if (isRunning) {
+      startTimeRef.current = Date.now() - elapsed * 1000;
+      intervalRef.current = setInterval(() => {
+        const now = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        setElapsed(now);
+        document.title = `${formatTime(now)} - ${findSubject(selectedSubject)?.name || "学習中"}`;
+      }, 1000);
+    } else {
+      clearInterval(intervalRef.current);
+      if (elapsed === 0) document.title = originalTitle.current;
+    }
+    return () => clearInterval(intervalRef.current);
+  }, [isRunning]);
+
+  const handleStart = () => setIsRunning(true);
+  const handlePause = () => setIsRunning(false);
+  const handleStop = () => {
+    setIsRunning(false);
+    if (elapsed > 0) {
+      const todayDate = getToday();
+      const logId = generateId();
+      onSaveLog({ id: logId, date: todayDate, subject: selectedSubject, duration: elapsed, note: "", timestamp: Date.now() });
+      setReviewSuggestion({ subject: selectedSubject, date: todayDate, logId, reviews: getReviewDates(todayDate) });
+    }
+    setElapsed(0); setSessionNote("");
+    document.title = originalTitle.current;
+  };
+  const handleReset = () => { setIsRunning(false); setElapsed(0); document.title = originalTitle.current; };
+
+  const addReviewSchedules = () => {
+    if (!reviewSuggestion) return;
+    const newSchedules = reviewSuggestion.reviews.map(r => ({
+      id: generateId(), date: r.date, subject: reviewSuggestion.subject,
+      startTime: "", endTime: "",
+      note: `復習: ${r.label}`,
+      isReview: true,
+      sourceLogId: reviewSuggestion.logId,
+    }));
+    onAddSchedules(newSchedules);
+    setReviewSuggestion(null);
+  };
+
+  const subj = findSubject(selectedSubject);
+  const progress = Math.min((elapsed / 3600) * 100, 100);
+
+  const engSubjects = SUBJECTS.filter(s => s.parent === "english");
+  const otherSubjects = SUBJECTS.filter(s => !s.parent);
+
+  return (
+    <div>
+      <div style={{ background: T.card, borderRadius: 20, padding: 32, textAlign: "center", border: "none", marginBottom: 20, boxShadow: T.shadowLg }}>
+        {/* 英語サブカテゴリ */}
+        <div style={{ marginBottom: 8 }}>
+          <div style={{ fontSize: 11, color: T.textMuted, fontWeight: 600, marginBottom: 6 }}>英語</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
+            {engSubjects.map(s => (
+              <button key={s.id} onClick={() => !isRunning && setSelectedSubject(s.id)} style={{
+                padding: "6px 12px", borderRadius: 8, border: "none", cursor: isRunning ? "default" : "pointer",
+                background: selectedSubject === s.id ? s.color + "18" : T.formBg,
+                color: selectedSubject === s.id ? s.color : T.textMuted,
+                fontWeight: 600, fontSize: 12, transition: "all 0.2s",
+                outline: selectedSubject === s.id ? `2px solid ${s.color}` : "none",
+                opacity: isRunning && selectedSubject !== s.id ? 0.4 : 1, fontFamily: "inherit",
+              }}>{renderIcon(s)} {s.name}</button>
+            ))}
+          </div>
+        </div>
+        {/* その他科目 */}
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
+            {otherSubjects.map(s => (
+              <button key={s.id} onClick={() => !isRunning && setSelectedSubject(s.id)} style={{
+                padding: "6px 12px", borderRadius: 8, border: "none", cursor: isRunning ? "default" : "pointer",
+                background: selectedSubject === s.id ? s.color + "18" : T.formBg,
+                color: selectedSubject === s.id ? s.color : T.textMuted,
+                fontWeight: 600, fontSize: 12, transition: "all 0.2s",
+                outline: selectedSubject === s.id ? `2px solid ${s.color}` : "none",
+                opacity: isRunning && selectedSubject !== s.id ? 0.4 : 1, fontFamily: "inherit",
+              }}>{renderIcon(s)} {s.name}</button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ position: "relative", width: 220, height: 220, margin: "0 auto 28px" }}>
+          <svg width="220" height="220" style={{ transform: "rotate(-90deg)" }}>
+            <circle cx="110" cy="110" r="100" fill="none" stroke={T.barBg} strokeWidth="8" />
+            <circle cx="110" cy="110" r="100" fill="none" stroke={subj?.color || T.accent}
+              strokeWidth="8" strokeLinecap="round" strokeDasharray={`${2*Math.PI*100}`}
+              strokeDashoffset={`${2*Math.PI*100*(1-progress/100)}`} style={{ transition: "stroke-dashoffset 1s linear" }} />
+          </svg>
+          <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
+            <div style={{ fontSize: 38, fontWeight: 800, color: T.text, fontVariantNumeric: "tabular-nums", letterSpacing: 2 }}>{formatTime(elapsed)}</div>
+            <div style={{ fontSize: 13, color: subj?.color, fontWeight: 600, marginTop: 4 }}>{subj?.name}</div>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 12, justifyContent: "center", marginBottom: 20 }}>
+          {!isRunning ? (
+            <button onClick={handleStart} style={{ ...timerBtnStyle, background: T.accent, width: 140 }}>▶ スタート</button>
+          ) : (
+            <button onClick={handlePause} style={{ ...timerBtnStyle, background: "#d97706", width: 140 }}>⏸ 一時停止</button>
+          )}
+          <button onClick={handleStop} disabled={elapsed === 0} style={{ ...timerBtnStyle, background: elapsed > 0 ? "#059669" : T.barBg, color: elapsed > 0 ? "#fff" : T.textMuted }}>保存</button>
+          <button onClick={handleReset} style={{ ...timerBtnStyle, background: T.barBg, color: T.textSub }}>↻</button>
+        </div>
+
+      </div>
+
+      {/* 復習スケジュール提案 */}
+      {reviewSuggestion && (
+        <div style={{ background: T.card, borderRadius: 16, padding: 20, marginBottom: 20, border: `2px solid ${T.accent}`, boxShadow: T.shadow }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.accent, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}><CalendarWeekIcon size={16} color={T.accent} /> 復習スケジュールの提案</div>
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>
+            {findSubject(reviewSuggestion.subject)?.name}の学習を保存しました。最適な復習間隔をカレンダーに追加できます。
+          </div>
+          {reviewSuggestion.reviews.map((r, i) => {
+            const d = new Date(r.date);
+            const dayLabel = `${d.getMonth()+1}/${d.getDate()}（${DAYS_JP[d.getDay()]}）`;
+            return (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: T.formBg, borderRadius: 10, marginBottom: 6, borderLeft: `3px solid ${T.accent}` }}>
+                <div style={{ width: 22, height: 22, borderRadius: "50%", background: T.accentBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: T.accent, flexShrink: 0 }}>{i+1}</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{dayLabel}</div>
+                  <div style={{ fontSize: 11, color: T.textMuted }}>{r.label}</div>
+                </div>
+                <span style={{ fontSize: 11, color: T.textMuted }}>+{r.days}日</span>
+              </div>
+            );
+          })}
+          <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+            <button onClick={addReviewSchedules} style={{ flex: 1, padding: 10, border: "none", borderRadius: 10, background: T.accent, color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>カレンダーに追加</button>
+            <button onClick={() => setReviewSuggestion(null)} style={{ flex: 1, padding: 10, border: "none", borderRadius: 10, background: T.barBg, color: T.textSub, fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>スキップ</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Todo ───
+const TODO_CATS = [
+  { id: "today", label: "今日", icon: "cal1", color: "#ef4444" },
+  { id: "week", label: "今週", icon: "calweek", color: "#f59e0b" },
+  { id: "month", label: "今月", icon: "calmonth", color: "#3b82f6" },
+  { id: "always", label: "ずっと", icon: "clipboard", color: "#8b5cf6" },
+];
+
+function TodoList({ todos, onAddTodo, onTrashTodo, onDeleteTodo, onUpdateTodo, onReorderTodo, trash, onRestoreTodo, onPermanentDelete, onEmptyTrash, schedules }) {
+  const [activeCat, setActiveCat] = useState("today");
+  const [newText, setNewText] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [editCat, setEditCat] = useState("today");
+  const [fadingId, setFadingId] = useState(null);
+  const [showTrash, setShowTrash] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  // ドラッグ並び替え
+  const dragRef = useRef({ idx: null, y: 0, offsetY: 0, rect: null });
+  const [drag, setDrag] = useState(null); // { idx, y, insertIdx, rect }
+  const itemRefs = useRef([]);
+
+  const cat = TODO_CATS.find(c => c.id === activeCat);
+  const items = todos.filter(t => (t.category || "always") === activeCat);
+  
+  // 今日の復習スケジュールをTodoとして表示
+  const todayReviews = activeCat === "today" && schedules 
+    ? schedules.filter(s => s.isReview && s.date === getToday())
+    : [];
+
+  const handleAdd = () => {
+    if (!newText.trim()) return;
+    onAddTodo({ id: generateId(), text: newText.trim(), category: activeCat, createdAt: Date.now() });
+    setNewText("");
+  };
+  const handleKeyDown = (e) => { if (e.key === "Enter") handleAdd(); };
+
+  const startEdit = (todo) => { setEditingId(todo.id); setEditText(todo.text); setEditCat(todo.category || "always"); };
+  const saveEdit = () => {
+    if (!editText.trim()) return;
+    onUpdateTodo(editingId, { text: editText.trim(), category: editCat });
+    setEditingId(null);
+  };
+
+  const handleComplete = (id) => {
+    setFadingId(id);
+    setTimeout(() => { onTrashTodo(id); setFadingId(null); }, 350);
+  };
+
+  // ドラッグハンドラ
+  const getInsertIdx = (y) => {
+    let insertIdx = items.length;
+    for (let i = 0; i < items.length; i++) {
+      const el = itemRefs.current[i];
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) { insertIdx = i; break; }
+    }
+    return insertIdx;
+  };
+  const onGripTouch = (idx, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = itemRefs.current[idx];
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const ty = e.touches[0].clientY;
+    dragRef.current = { idx, offsetY: ty - r.top, rect: { w: r.width, h: r.height, l: r.left } };
+    setDrag({ idx, y: ty, insertIdx: idx, rect: { w: r.width, h: r.height, l: r.left } });
+  };
+  const onListTouchMove = (e) => {
+    if (dragRef.current.idx === null) return;
+    e.preventDefault();
+    const ty = e.touches[0].clientY;
+    dragRef.current.y = ty;
+    setDrag(prev => prev ? { ...prev, y: ty, insertIdx: getInsertIdx(ty) } : null);
+  };
+  const onListTouchEnd = () => {
+    if (!drag || dragRef.current.idx === null) { dragRef.current.idx = null; setDrag(null); return; }
+    const fromIdx = drag.idx;
+    let toIdx = drag.insertIdx;
+    if (toIdx > fromIdx) toIdx--;
+    if (fromIdx !== toIdx) onReorderTodo(items[fromIdx].id, toIdx);
+    dragRef.current.idx = null;
+    setDrag(null);
+  };
+
+  const daysLeft = (deletedAt) => {
+    const remaining = 14 - Math.floor((Date.now() - deletedAt) / (24*60*60*1000));
+    return Math.max(0, remaining);
+  };
+
+  const catBtnStyle = (c, isActive) => ({
+    flex: 1, padding: "10px 0", borderRadius: 12, border: "none", minHeight: 44,
+    background: isActive ? c.color : T.formBg,
+    color: isActive ? "#fff" : T.textMuted,
+    fontWeight: isActive ? 700 : 500, fontSize: 13,
+    cursor: "pointer", fontFamily: "inherit", transition: "all 0.15s",
+  });
+
+  return (
+    <div>
+      {/* カテゴリタブ */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+        {TODO_CATS.map(c => {
+          const count = todos.filter(t => (t.category || "always") === c.id).length;
+          return (
+            <button key={c.id} onClick={() => { setActiveCat(c.id); setShowTrash(false); }} style={catBtnStyle(c, activeCat === c.id && !showTrash)}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>{{cal1:<CalendarOneIcon size={16} />,calweek:<CalendarWeekIcon size={16} />,calmonth:<CalendarMonthIcon size={16} />,clipboard:<ClipboardIcon size={16} />}[c.icon] || c.icon}</div>
+              <div>{c.label}{count > 0 && ` ${count}`}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ゴミ箱トグル */}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+        <button onClick={() => setShowTrash(!showTrash)} style={{
+          padding: "8px 14px", borderRadius: 10, border: "none",
+          background: showTrash ? "#fef2f2" : T.formBg,
+          color: showTrash ? "#ef4444" : T.textMuted,
+          fontWeight: 600, fontSize: 12, cursor: "pointer", fontFamily: "inherit",
+        }}><TrashIcon size={14} /> ゴミ箱{trash.length > 0 ? ` (${trash.length})` : ""}</button>
+      </div>
+
+      {showTrash ? (
+        /* ゴミ箱表示 */
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}><TrashIcon size={16} /> ゴミ箱</div>
+          <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 14 }}>チェックした項目は2週間後に自動削除されます</div>
+
+          {trash.length === 0 ? (
+            <div style={{ background: T.card, borderRadius: 16, padding: 30, border: "none", boxShadow: T.shadow, textAlign: "center", color: T.textMuted, fontSize: 14 }}>
+              ゴミ箱は空です
+            </div>
+          ) : (
+            <div style={{ background: T.card, borderRadius: 16, padding: "4px 16px", border: "none", boxShadow: T.shadow }}>
+              {trash.map((item, idx) => {
+                const catInfo = TODO_CATS.find(c => c.id === (item.category || "always"));
+                const days = daysLeft(item.deletedAt);
+                return (
+                  <div key={item.id} style={{ padding: "14px 0", borderBottom: idx < trash.length - 1 ? `1px solid ${T.inputBorder}` : "none" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+                      <span style={{ fontSize: 14, color: T.textMuted, textDecoration: "line-through", flex: 1 }}>{item.text}</span>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                      <span style={{ fontSize: 11, color: catInfo?.color, fontWeight: 600 }}>{{cal1:<CalendarOneIcon size={14}/>,calweek:<CalendarWeekIcon size={14}/>,calmonth:<CalendarMonthIcon size={14}/>,clipboard:<ClipboardIcon size={14}/>}[catInfo?.icon] || catInfo?.icon} {catInfo?.label}</span>
+                      <span style={{ fontSize: 11, color: days <= 3 ? "#ef4444" : T.textMuted }}>残り{days}日で自動削除</span>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={() => onRestoreTodo(item.id)} style={{
+                        flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                        border: "none", background: T.barBg,
+                        color: T.accent, fontWeight: 600, fontSize: 13,
+                        cursor: "pointer", fontFamily: "inherit",
+                      }}>↩ 復元</button>
+                      {confirmDeleteId === item.id ? (
+                        <div style={{ flex: 1, display: "flex", gap: 4 }}>
+                          <button onClick={() => { onPermanentDelete(item.id); setConfirmDeleteId(null); }} style={{
+                            flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                            border: "none", background: T.red, color: "#fff", fontWeight: 600, fontSize: 12,
+                            cursor: "pointer", fontFamily: "inherit",
+                          }}>削除する</button>
+                          <button onClick={() => setConfirmDeleteId(null)} style={{
+                            flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                            border: "none", background: T.barBg, color: T.textSub, fontWeight: 600, fontSize: 12,
+                            cursor: "pointer", fontFamily: "inherit",
+                          }}>やめる</button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setConfirmDeleteId(item.id)} style={{
+                          flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                          border: "none", background: "rgba(255,59,48,0.08)",
+                          color: "#ef4444", fontWeight: 600, fontSize: 13,
+                          cursor: "pointer", fontFamily: "inherit",
+                        }}>完全に削除</button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {trash.length > 0 && (
+            confirmEmpty ? (
+              <div style={{ marginTop: 14, background: "rgba(255,59,48,0.06)", borderRadius: 12, padding: 16 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 8, textAlign: "center" }}>本当にゴミ箱を空にしますか？</div>
+                <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 12, textAlign: "center" }}>この操作は取り消せません</div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button onClick={() => setConfirmEmpty(false)} style={{
+                    flex: 1, padding: "12px 0", borderRadius: 10,
+                    border: "none", background: T.barBg, color: T.textSub, fontWeight: 600, fontSize: 14,
+                    cursor: "pointer", fontFamily: "inherit",
+                  }}>やめる</button>
+                  <button onClick={() => { onEmptyTrash(); setConfirmEmpty(false); }} style={{
+                    flex: 1, padding: "12px 0", borderRadius: 10,
+                    border: "none", background: T.red, color: "#fff", fontWeight: 600, fontSize: 14,
+                    cursor: "pointer", fontFamily: "inherit",
+                  }}>空にする</button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setConfirmEmpty(true)} style={{
+                width: "100%", marginTop: 14, padding: "14px 0", borderRadius: 12, minHeight: 48,
+                border: "none", background: "rgba(255,59,48,0.08)",
+                color: "#ef4444", fontWeight: 700, fontSize: 14,
+                cursor: "pointer", fontFamily: "inherit",
+              }}>ゴミ箱を空にする</button>
+            )
+          )}
+        </div>
+      ) : (
+        /* 通常表示 */
+        <div>
+          {/* 入力欄 */}
+          <div style={{ background: T.card, borderRadius: 16, padding: 16, marginBottom: 16, border: "none", boxShadow: T.shadow }}>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input value={newText} onChange={e => setNewText(e.target.value)} onKeyDown={handleKeyDown}
+                placeholder={`${cat?.label}のやることを追加…`} style={{ ...inputStyle, flex: 1, fontSize: 15, padding: "12px 14px" }} />
+              <button onClick={handleAdd} disabled={!newText.trim()} style={{
+                padding: "12px 20px", borderRadius: 12, border: "none", minHeight: 44,
+                background: newText.trim() ? cat?.color : T.barBg,
+                color: newText.trim() ? "#fff" : T.textMuted,
+                fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap",
+              }}>追加</button>
+            </div>
+          </div>
+
+          {/* リスト */}
+          {items.length === 0 && todayReviews.length === 0 ? (
+            <div style={{ background: T.card, borderRadius: 16, padding: 40, border: "none", boxShadow: T.shadow, textAlign: "center" }}>
+              <div style={{ color: T.textMuted, fontSize: 14 }}>{cat?.label}のやることはありません</div>
+            </div>
+          ) : (
+            <div onTouchMove={onListTouchMove} onTouchEnd={onListTouchEnd}
+              style={{ background: T.card, borderRadius: 16, padding: "4px 16px", border: "none", boxShadow: T.shadow, position: "relative" }}>
+              {todayReviews.length > 0 && todayReviews.map((rev, idx) => {
+                const subj = findSubject(rev.subject);
+                return (
+                  <div key={`rev-${rev.id}`} style={{
+                    padding: "14px 0",
+                    borderBottom: (idx < todayReviews.length - 1 || items.length > 0) ? `1px solid ${T.inputBorder}` : "none",
+                  }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, background: "rgba(59,130,246,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <RefreshIcon size={16} color={T.blue} />
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <span style={{ fontSize: 15, color: T.text, fontWeight: 500 }}>{subj?.name}の復習</span>
+                        {rev.note && <div style={{ fontSize: 12, color: T.blue, marginTop: 2 }}>{rev.note}</div>}
+                      </div>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: T.blue, background: "rgba(59,130,246,0.1)", padding: "3px 8px", borderRadius: 6 }}>自動</span>
+                    </div>
+                  </div>
+                );
+              })}
+              {items.map((todo, idx) => {
+                const isFading = fadingId === todo.id;
+                const isDragging = drag?.idx === idx;
+                if (editingId === todo.id) {
+                  return (
+                    <div key={todo.id} ref={el => itemRefs.current[idx] = el} style={{ padding: "12px 0", borderBottom: idx < items.length - 1 ? `1px solid ${T.inputBorder}` : "none" }}>
+                      <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                        {TODO_CATS.map(c => (
+                          <button key={c.id} onClick={() => setEditCat(c.id)} style={{
+                            flex: 1, padding: "6px 0", borderRadius: 8, border: "none", minHeight: 32,
+                            background: editCat === c.id ? c.color : T.formBg,
+                            color: editCat === c.id ? "#fff" : T.textMuted,
+                            fontWeight: editCat === c.id ? 700 : 500, fontSize: 11,
+                            cursor: "pointer", fontFamily: "inherit",
+                          }}>{{cal1:<CalendarOneIcon size={14}/>,calweek:<CalendarWeekIcon size={14}/>,calmonth:<CalendarMonthIcon size={14}/>,clipboard:<ClipboardIcon size={14}/>}[c.icon] || c.icon} {c.label}</button>
+                        ))}
+                      </div>
+                      <input value={editText} onChange={e => setEditText(e.target.value)} autoFocus
+                        onKeyDown={e => { if (e.key === "Enter") saveEdit(); if (e.key === "Escape") setEditingId(null); }}
+                        style={{ ...inputStyle, fontSize: 15, padding: "10px 12px", marginBottom: 8 }} />
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button onClick={saveEdit} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: "none", background: T.accent, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit", minHeight: 44 }}>保存</button>
+                        <button onClick={() => setEditingId(null)} style={{ flex: 1, padding: "10px 0", borderRadius: 10, border: "none", background: T.card, color: T.textSub, fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: "inherit", minHeight: 44 }}>キャンセル</button>
+                      </div>
+                    </div>
+                  );
+                }
+                // 挿入インジケーター（このアイテムの上に表示）
+                const showInsertBefore = drag && drag.insertIdx === idx && drag.idx !== idx && drag.idx !== idx - 1;
+                return (
+                  <div key={todo.id}>
+                    {showInsertBefore && <div style={{ height: 3, borderRadius: 2, background: cat?.color, margin: "2px 0", transition: "all 0.15s" }} />}
+                    <div ref={el => itemRefs.current[idx] = el} style={{
+                      padding: "14px 0",
+                      borderBottom: idx < items.length - 1 ? `1px solid ${T.inputBorder}` : "none",
+                      opacity: isFading ? 0 : isDragging ? 0.3 : 1,
+                      transform: isFading ? "translateX(40px)" : "none",
+                      transition: "opacity 0.2s, transform 0.3s",
+                    }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                        <button onClick={() => !drag && handleComplete(todo.id)} style={{
+                          width: 30, height: 30, borderRadius: 8, flexShrink: 0, minWidth: 30,
+                          border: `2px solid ${cat?.color}40`,
+                          background: "transparent",
+                          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                          fontSize: 14, color: cat?.color, transition: "all 0.15s",
+                        }}>✓</button>
+                        <span style={{ flex: 1, fontSize: 15, color: T.text, fontWeight: 500 }}>{todo.text}</span>
+                        <div
+                          onTouchStart={e => onGripTouch(idx, e)}
+                          style={{
+                            width: 36, height: 36, borderRadius: 6, flexShrink: 0,
+                            display: "flex", alignItems: "center", justifyContent: "center",
+                            color: T.textMuted, fontSize: 20, cursor: "grab", touchAction: "none",
+                            userSelect: "none", WebkitUserSelect: "none",
+                          }}>☰</div>
+                      </div>
+                      {!drag && (
+                        <div style={{ display: "flex", gap: 8, marginTop: 10, paddingLeft: 42 }}>
+                          <button onClick={() => startEdit(todo)} style={{
+                            flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                            border: "none", background: T.card,
+                            color: T.textSub, fontWeight: 600, fontSize: 13,
+                            cursor: "pointer", fontFamily: "inherit",
+                          }}><PencilIcon size={13} /> 編集</button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {/* 末尾の挿入インジケーター */}
+              {drag && drag.insertIdx === items.length && drag.idx !== items.length - 1 && (
+                <div style={{ height: 3, borderRadius: 2, background: cat?.color, margin: "2px 0" }} />
+              )}
+            </div>
+          )}
+          {/* フローティングゴースト */}
+          {drag && items[drag.idx] && (
+            <div style={{
+              position: "fixed",
+              top: drag.y - dragRef.current.offsetY,
+              left: drag.rect.l,
+              width: drag.rect.w,
+              zIndex: 9999,
+              pointerEvents: "none",
+              background: T.card,
+              borderRadius: 14,
+              padding: "14px 16px",
+              boxShadow: "0 12px 40px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.1)",
+              transform: "scale(1.04)",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{
+                  width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                  border: `2px solid ${cat?.color}40`, background: "transparent",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 14, color: cat?.color,
+                }}>✓</div>
+                <span style={{ flex: 1, fontSize: 15, color: T.text, fontWeight: 600 }}>{items[drag.idx].text}</span>
+                <span style={{ color: cat?.color, fontSize: 20 }}>☰</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Goals ───
+function Goals({ goals, onAddGoal, onToggleGoal, onDeleteGoal }) {
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ title: "", subject: "eng_vocab", type: "daily", targetMinutes: 0, deadline: "" });
+
+  const handleAdd = () => {
+    if (!form.title.trim()) return;
+    onAddGoal({ id: generateId(), ...form, targetSeconds: form.targetMinutes * 60, completed: false, createdAt: Date.now() });
+    setShowForm(false);
+    setForm({ title: "", subject: "eng_vocab", type: "daily", targetMinutes: 0, deadline: "" });
+  };
+
+  const activeGoals = goals.filter(g => !g.completed);
+  const completedGoals = goals.filter(g => g.completed);
+
+  // 英語サブカテゴリと英語合計をグループ表示
+  const engGoals = activeGoals.filter(g => isEnglish(g.subject) || g.subject === "english");
+  const otherGoals = activeGoals.filter(g => !isEnglish(g.subject) && g.subject !== "english");
+
+  const renderGoal = (g) => {
+    const subj = findSubject(g.subject);
+    const typeLabel = g.type === "daily" ? "日次" : g.type === "weekly" ? "週次" : "月次";
+    return (
+      <div key={g.id} style={{ background: T.card, borderRadius: 14, padding: 16, marginBottom: 10, border: "none", boxShadow: T.shadow }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <button onClick={() => onToggleGoal(g.id)} style={{ width: 24, height: 24, borderRadius: 7, border: `2px solid ${(subj?.color || "#6B7280")}40`, background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: subj?.color || "#6B7280", flexShrink: 0 }}>✓</button>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 700, color: T.text, fontSize: 14 }}>{g.title}</div>
+            <div style={{ fontSize: 12, color: T.textMuted, marginTop: 2 }}>
+              {subj?.name} • {typeLabel}{g.targetMinutes > 0 ? ` • 目標: ${g.targetMinutes}分` : ""}
+              {g.deadline && <span> • 期限: {g.deadline}</span>}
+            </div>
+          </div>
+          <button onClick={() => onDeleteGoal(g.id)} style={{ background: "none", border: "none", color: T.textMuted, cursor: "pointer", fontSize: 14, fontFamily: "inherit" }}>✕</button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+        <div style={{ fontSize: 18, fontWeight: 700, color: T.text, display: "flex", alignItems: "center", gap: 6 }}><TrophyIcon size={20} /> 目標管理</div>
+        <button onClick={() => setShowForm(!showForm)} style={{ background: T.accent, color: "#fff", border: "none", borderRadius: 10, padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+          {showForm ? "✕ 閉じる" : "＋ 新しい目標"}
+        </button>
+      </div>
+
+      {showForm && (
+        <div style={{ background: T.card, borderRadius: 16, padding: 20, marginBottom: 20, border: "none", boxShadow: T.shadow }}>
+          <div style={{ marginBottom: 10 }}><label style={labelStyle}>目標タイトル</label><input value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="例: 英単語100個覚える" style={inputStyle} /></div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+            <div><label style={labelStyle}>科目</label><SubjectSelect value={form.subject} onChange={v => setForm({...form, subject: v})} /></div>
+            <div><label style={labelStyle}>種類</label>
+              <select value={form.type} onChange={e => setForm({...form, type: e.target.value})} style={inputStyle}>
+                <option value="daily">日次目標</option><option value="weekly">週次目標</option><option value="monthly">月次目標</option>
+              </select>
+            </div>
+            <div><label style={labelStyle}>目標時間（分）</label><input type="number" min="0" value={form.targetMinutes} onChange={e => setForm({...form, targetMinutes: parseInt(e.target.value) || 0})} placeholder="未設定" style={inputStyle} /></div>
+            <div><label style={labelStyle}>期限</label><input type="date" value={form.deadline} onChange={e => setForm({...form, deadline: e.target.value})} style={inputStyle} /></div>
+          </div>
+          <button onClick={handleAdd} style={{ width: "100%", padding: 12, border: "none", borderRadius: 10, background: T.accent, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>目標を追加</button>
+        </div>
+      )}
+
+      {activeGoals.length === 0 && !showForm && (
+        <div style={{ background: T.card, borderRadius: 16, padding: 40, textAlign: "center", color: T.textMuted, fontSize: 14, border: "none", boxShadow: T.shadow }}>目標を設定して学習を管理しよう！</div>
+      )}
+
+      {engGoals.length > 0 && (
+        <div style={{ marginBottom: 8 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: T.blue, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>英語の目標</div>
+          {engGoals.map(renderGoal)}
+        </div>
+      )}
+      {otherGoals.length > 0 && (
+        <div>
+          {engGoals.length > 0 && <div style={{ fontSize: 13, fontWeight: 700, color: T.textSub, marginBottom: 8, marginTop: 16 }}>他科目の目標</div>}
+          {otherGoals.map(renderGoal)}
+        </div>
+      )}
+
+      {completedGoals.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.textMuted, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}><CheckCircleIcon size={16} color="#9ca3af" /> 達成済み ({completedGoals.length})</div>
+          {completedGoals.slice(0, 5).map(g => {
+            const subj = findSubject(g.subject);
+            return (
+              <div key={g.id} style={{ background: T.accentBg, borderRadius: 12, padding: 12, marginBottom: 6, display: "flex", alignItems: "center", gap: 10, opacity: 0.7 }}>
+                <span style={{ color: T.accent, fontSize: 16 }}>✓</span>
+                <span style={{ color: T.textSub, fontSize: 13, textDecoration: "line-through" }}>{g.title}</span>
+                <span style={{ marginLeft: "auto", fontSize: 12, color: T.textMuted }}>{subj?.name}</span>
+                <button onClick={() => onDeleteGoal(g.id)} style={{ background: "none", border: "none", color: T.textFaint, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>✕</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Stats ───
+function Stats({ studyLogs, goals, onAddLog, onUpdateLog, onDeleteLog, onBulkDeleteLogs, logTrash, onRestoreLog, onPermanentDeleteLog, onEmptyLogTrash }) {
+  const today = getToday();
+  const todayLogs = studyLogs.filter(l => l.date === today);
+  const todayTotal = todayLogs.reduce((s, l) => s + l.duration, 0);
+  const [showAdd, setShowAdd] = useState(false);
+  const [addForm, setAddForm] = useState({ date: getToday(), subject: "eng_vocab", hours: 0, minutes: 30, note: "" });
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState({ subject: "", hours: 0, minutes: 0, note: "", date: "" });
+  const [showLogs, setShowLogs] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [selectMode, setSelectMode] = useState(false);
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [showLogTrash, setShowLogTrash] = useState(false);
+  const [confirmLogDeleteId, setConfirmLogDeleteId] = useState(null);
+  const [confirmEmptyLog, setConfirmEmptyLog] = useState(false);
+
+  const last7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const ds = dateStr(d);
+    const total = studyLogs.filter(l => l.date === ds).reduce((s, l) => s + l.duration, 0);
+    last7.push({ date: ds, day: DAYS_JP[d.getDay()], total });
+  }
+  const weekTotal = last7.reduce((s, d) => s + d.total, 0);
+  const maxDay = Math.max(...last7.map(d => d.total), 3600);
+
+  // 科目別集計
+  const subjectTotals = {};
+  studyLogs.forEach(l => { subjectTotals[l.subject] = (subjectTotals[l.subject] || 0) + l.duration; });
+  const totalAll = Object.values(subjectTotals).reduce((a, b) => a + b, 0);
+
+  // 英語合計
+  const engTotal = ENGLISH_IDS.reduce((s, id) => s + (subjectTotals[id] || 0), 0);
+
+  let streak = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const ds = dateStr(d);
+    const dt = studyLogs.filter(l => l.date === ds).reduce((s, l) => s + l.duration, 0);
+    if (dt > 0) streak++; else break;
+  }
+
+  // 目標達成率
+  const getGoalProgress = (goal) => {
+    const now = new Date();
+    let periodLogs = [];
+    const matchSubject = (l) => {
+      if (goal.subject === "english") return isEnglish(l.subject);
+      return l.subject === goal.subject;
+    };
+    if (goal.type === "daily") {
+      periodLogs = studyLogs.filter(l => l.date === today && matchSubject(l));
+    } else if (goal.type === "weekly") {
+      const ws = new Date(now); ws.setDate(now.getDate() - now.getDay());
+      periodLogs = studyLogs.filter(l => { const ld = new Date(l.date); return ld >= ws && ld <= now && matchSubject(l); });
+    } else if (goal.type === "monthly") {
+      const ms = new Date(now.getFullYear(), now.getMonth(), 1);
+      periodLogs = studyLogs.filter(l => { const ld = new Date(l.date); return ld >= ms && ld <= now && matchSubject(l); });
+    }
+    const actual = periodLogs.reduce((s, l) => s + l.duration, 0);
+    const target = (goal.targetMinutes || 0) * 60;
+    return { actual, target, pct: target > 0 ? Math.min((actual / target) * 100, 100) : 0 };
+  };
+
+  const activeGoals = goals.filter(g => !g.completed);
+
+  const handleAdd = () => {
+    const duration = (addForm.hours * 60 + addForm.minutes) * 60;
+    if (duration <= 0) return;
+    onAddLog({ id: generateId(), date: addForm.date, subject: addForm.subject, duration, note: addForm.note, timestamp: Date.now() });
+    setAddForm({ date: getToday(), subject: "eng_vocab", hours: 0, minutes: 30, note: "" });
+    setShowAdd(false);
+  };
+
+  const startEdit = (log) => {
+    setEditingId(log.id);
+    setEditForm({ subject: log.subject, hours: Math.floor(log.duration / 3600), minutes: Math.floor((log.duration % 3600) / 60), note: log.note || "", date: log.date });
+  };
+  const saveEdit = () => {
+    const duration = (editForm.hours * 60 + editForm.minutes) * 60;
+    if (duration <= 0) return;
+    onUpdateLog(editingId, { subject: editForm.subject, duration, note: editForm.note, date: editForm.date });
+    setEditingId(null);
+  };
+
+  const toggleSelect = (id) => { const n = new Set(selectedIds); if (n.has(id)) n.delete(id); else n.add(id); setSelectedIds(n); };
+  const sortedLogs = [...studyLogs].sort((a, b) => a.date !== b.date ? b.date.localeCompare(a.date) : (b.timestamp||0) - (a.timestamp||0));
+  const toggleSelectAll = () => { setSelectedIds(selectedIds.size === sortedLogs.length ? new Set() : new Set(sortedLogs.map(l => l.id))); };
+  const handleBulkDelete = () => { onBulkDeleteLogs([...selectedIds]); setSelectedIds(new Set()); setSelectMode(false); setConfirmBulk(false); };
+
+  return (
+    <div>
+      {/* サマリー */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
+        {[
+          { label: "今日", value: formatTimeShort(todayTotal), icon: "cal1", color: T.accent },
+          { label: "今週", value: formatTimeShort(weekTotal), icon: "calweek", color: T.blue },
+          { label: "連続日数", value: `${streak}日`, icon: "streak", color: "#f59e0b" },
+          { label: "累計", value: formatTimeShort(totalAll), icon: "hourglass", color: "#10b981" },
+        ].map((card, i) => (
+          <div key={i} style={{ background: T.card, borderRadius: 14, padding: 18, textAlign: "center", border: "none", boxShadow: T.shadow }}>
+            <div style={{ fontSize: 24, marginBottom: 4 }}>{({cal1:<CalendarOneIcon size={24} color={card.color}/>,calweek:<CalendarWeekIcon size={24} color={card.color}/>,streak:<span style={{fontSize:22}}>🔥</span>,hourglass:<TotalTimeIcon size={24} color="#1c1c1e"/>})[card.icon] || card.icon}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: T.text }}>{card.value}</div>
+            <div style={{ fontSize: 12, color: T.textMuted, marginTop: 2 }}>{card.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* 目標達成率 */}
+      {activeGoals.length > 0 && (
+        <div style={{ background: T.card, borderRadius: 16, padding: 20, marginBottom: 20, border: "none", boxShadow: T.shadow }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}><TrophyIcon size={16} /> 目標達成率</div>
+          {activeGoals.map(g => {
+            const subj = findSubject(g.subject);
+            const { actual, target, pct } = getGoalProgress(g);
+            const typeLabel = g.type === "daily" ? "今日" : g.type === "weekly" ? "今週" : "今月";
+            const hasTarget = target > 0;
+            const barColor = pct >= 100 ? "#16a34a" : pct >= 50 ? "#3b82f6" : "#f59e0b";
+            return (
+              <div key={g.id} style={{ marginBottom: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{g.title}</span>
+                  </div>
+                  {hasTarget && <span style={{ fontSize: 12, fontWeight: 700, color: pct >= 100 ? T.accent : T.textSub }}>{Math.round(pct)}%</span>}
+                </div>
+                {hasTarget ? (
+                  <>
+                    <div style={{ height: 10, borderRadius: 5, background: T.barBg, overflow: "hidden" }}>
+                      <div style={{ height: "100%", borderRadius: 5, background: barColor, width: `${pct}%`, transition: "width 0.5s" }} />
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 3 }}>
+                      <span style={{ fontSize: 11, color: T.textMuted }}>{typeLabel}: {formatTimeShort(actual)} / {formatTimeShort(target)}</span>
+                      {pct >= 100 && <span style={{ fontSize: 11, color: T.accent, fontWeight: 700 }}>達成！ ✓</span>}
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ fontSize: 12, color: T.textMuted, marginTop: 2 }}>{typeLabel}: {formatTimeShort(actual)}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 7日間チャート */}
+      <div style={{ background: T.card, borderRadius: 16, padding: 20, marginBottom: 20, border: "none", boxShadow: T.shadow }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}><BarChartIcon size={18} /> 直近7日間</div>
+        <div style={{ display: "flex", gap: 6, alignItems: "flex-end", height: 120 }}>
+          {last7.map((d, i) => {
+            const height = d.total > 0 ? Math.max((d.total / maxDay) * 100, 8) : 4;
+            const isT = d.date === today;
+            return (
+              <div key={i} style={{ flex: 1, textAlign: "center" }}>
+                <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 4 }}>{d.total > 0 ? formatTimeShort(d.total) : ""}</div>
+                <div style={{ height, borderRadius: 6, background: isT ? T.accent : d.total > 0 ? T.accentLight : T.barBg, transition: "height 0.3s", marginBottom: 6 }} />
+                <div style={{ fontSize: 11, fontWeight: isT ? 800 : 500, color: isT ? T.accent : T.textMuted }}>{d.day}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 科目別（英語合計 + サブカテゴリ + 他科目） */}
+      <div style={{ background: T.card, borderRadius: 16, padding: 20, marginBottom: 20, border: "none", boxShadow: T.shadow }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 16 }}>科目別</div>
+        {totalAll === 0 ? (
+          <div style={{ color: T.textMuted, textAlign: "center", padding: 20, fontSize: 14 }}>まだ学習記録がありません</div>
+        ) : (
+          <>
+            {/* 英語合計 */}
+            {engTotal > 0 && (
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                  <span style={{ fontSize: 14, color: T.text, fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}>英語（合計）</span>
+                  <span style={{ fontSize: 13, color: ENGLISH_GROUP.color, fontWeight: 700 }}>{formatTimeShort(engTotal)} ({Math.round((engTotal/totalAll)*100)}%)</span>
+                </div>
+                <div style={{ height: 10, borderRadius: 5, background: T.barBg }}>
+                  <div style={{ height: "100%", borderRadius: 5, background: ENGLISH_GROUP.color, width: `${(engTotal/totalAll)*100}%`, transition: "width 0.5s" }} />
+                </div>
+                {/* サブカテゴリ内訳 */}
+                <div style={{ marginTop: 10, paddingLeft: 12, borderLeft: `3px solid ${T.accentLight}` }}>
+                  {SUBJECTS.filter(s => s.parent === "english" && subjectTotals[s.id]).sort((a, b) => (subjectTotals[b.id]||0) - (subjectTotals[a.id]||0)).map(s => {
+                    const t = subjectTotals[s.id] || 0;
+                    const pctOfEng = engTotal > 0 ? (t / engTotal) * 100 : 0;
+                    return (
+                      <div key={s.id} style={{ marginBottom: 8 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+                          <span style={{ fontSize: 12, color: T.text, fontWeight: 600 }}>{renderIcon(s)} {s.name}</span>
+                          <span style={{ fontSize: 11, color: T.textSub }}>{formatTimeShort(t)} ({Math.round(pctOfEng)}%)</span>
+                        </div>
+                        <div style={{ height: 6, borderRadius: 3, background: T.barBg }}>
+                          <div style={{ height: "100%", borderRadius: 3, background: s.color, width: `${pctOfEng}%`, transition: "width 0.5s" }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {/* 他科目 */}
+            {SUBJECTS.filter(s => !s.parent && subjectTotals[s.id]).sort((a, b) => (subjectTotals[b.id]||0) - (subjectTotals[a.id]||0)).map(s => {
+              const t = subjectTotals[s.id] || 0;
+              const pct = totalAll > 0 ? (t / totalAll) * 100 : 0;
+              return (
+                <div key={s.id} style={{ marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <span style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>{renderIcon(s)} {s.name}</span>
+                    <span style={{ fontSize: 12, color: T.textSub }}>{formatTimeShort(t)} ({Math.round(pct)}%)</span>
+                  </div>
+                  <div style={{ height: 8, borderRadius: 4, background: T.barBg }}>
+                    <div style={{ height: "100%", borderRadius: 4, background: s.color, width: `${pct}%`, transition: "width 0.5s" }} />
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      {/* 記録管理 */}
+      <div style={{ background: T.card, borderRadius: 16, padding: 20, border: "none", boxShadow: T.shadow }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 14, display: "flex", alignItems: "center", gap: 6 }}><PencilIcon size={16} /> 学習記録の管理</div>
+        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+          <button onClick={() => { setShowLogs(!showLogs); if (showLogs) { setSelectMode(false); setSelectedIds(new Set()); } }} style={{
+            flex: 1, padding: "12px 0", borderRadius: 12,
+            border: "none", background: showLogs ? T.accentBg : T.formBg,
+            color: showLogs ? T.accent : T.textSub, fontWeight: 700, fontSize: 14,
+            cursor: "pointer", fontFamily: "inherit",
+          }}>{showLogs ? "✕ 閉じる" : <>履歴を見る ({studyLogs.length}件)</>}</button>
+          <button onClick={() => setShowAdd(!showAdd)} style={{
+            flex: 1, padding: "12px 0", borderRadius: 12,
+            border: "none", background: showAdd ? T.barBg : T.accent,
+            color: showAdd ? T.textSub : "#fff", fontWeight: 700, fontSize: 14,
+            cursor: "pointer", fontFamily: "inherit",
+          }}>{showAdd ? "✕ 閉じる" : "＋ 手動追加"}</button>
+        </div>
+
+        {showAdd && (
+          <div style={{ background: T.formBg, borderRadius: 14, padding: 18, marginBottom: 16, border: "none", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.04)" }}>
+            <div style={{ marginBottom: 10 }}>
+              <div style={{ marginBottom: 10 }}><label style={labelStyle}>日付</label><input type="date" value={addForm.date} onChange={e => setAddForm({...addForm, date: e.target.value})} style={inputStyle} /></div>
+              <div style={{ marginBottom: 10 }}><label style={labelStyle}>科目</label><SubjectSelect value={addForm.subject} onChange={v => setAddForm({...addForm, subject: v})} /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div><label style={labelStyle}>時間</label>
+                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                    <input type="number" min="0" max="23" value={addForm.hours} onChange={e => setAddForm({...addForm, hours: parseInt(e.target.value)||0})} style={{...inputStyle, width: "50%", textAlign: "center"}} />
+                    <span style={{ color: T.textMuted, fontSize: 12 }}>時間</span>
+                    <input type="number" min="0" max="59" value={addForm.minutes} onChange={e => setAddForm({...addForm, minutes: parseInt(e.target.value)||0})} style={{...inputStyle, width: "50%", textAlign: "center"}} />
+                    <span style={{ color: T.textMuted, fontSize: 12 }}>分</span>
+                  </div>
+                </div>
+                <div><label style={labelStyle}>メモ</label><input value={addForm.note} onChange={e => setAddForm({...addForm, note: e.target.value})} placeholder="任意" style={inputStyle} /></div>
+              </div>
+            </div>
+            <button onClick={handleAdd} style={{ width: "100%", padding: 14, border: "none", borderRadius: 12, background: T.accent, color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit" }}>記録を追加</button>
+          </div>
+        )}
+
+        {showLogs && (
+          <div>
+            {sortedLogs.length > 0 && (
+              <div style={{ marginBottom: 14, padding: "12px 14px", background: T.formBg, borderRadius: 14, border: "none", boxShadow: T.shadow }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button onClick={() => { if (selectMode) { setSelectMode(false); setSelectedIds(new Set()); setConfirmBulk(false); } else setSelectMode(true); }} style={{
+                    background: selectMode ? T.accent : T.card, color: selectMode ? "#fff" : T.textSub,
+                    border: "none", borderRadius: 10,
+                    padding: "10px 18px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", minHeight: 44,
+                  }}>{selectMode ? <><SquareCheckIcon size={13} color={T.accent} /> 選択中</> : <><SquareIcon size={13} /> 選択</>}</button>
+                  {selectMode && (
+                    <>
+                      <button onClick={toggleSelectAll} style={{ background: T.card, color: T.textSub, border: "none", borderRadius: 10, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", minHeight: 44 }}>{selectedIds.size === sortedLogs.length ? "全解除" : "全選択"}</button>
+                      <span style={{ fontSize: 14, color: T.textMuted, fontWeight: 600 }}>{selectedIds.size}件</span>
+                    </>
+                  )}
+                </div>
+                {selectMode && selectedIds.size > 0 && (
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    {!confirmBulk ? (
+                      <button onClick={() => setConfirmBulk(true)} style={{ flex: 1, padding: "12px 0", borderRadius: 12, border: "none", background: "#ef4444", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit", minHeight: 48 }}><TrashIcon size={15} color="#fff" /> {selectedIds.size}件をまとめて削除</button>
+                    ) : (
+                      <>
+                        <button onClick={handleBulkDelete} style={{ flex: 1, padding: "12px 0", borderRadius: 12, border: "none", background: "#ef4444", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit", minHeight: 48 }}>本当に{selectedIds.size}件削除する</button>
+                        <button onClick={() => setConfirmBulk(false)} style={{ flex: 1, padding: "12px 0", borderRadius: 12, border: "none", background: T.card, color: T.textSub, fontWeight: 600, fontSize: 15, cursor: "pointer", fontFamily: "inherit", minHeight: 48 }}>やめる</button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {sortedLogs.length === 0 ? (
+              <div style={{ color: T.textMuted, textAlign: "center", padding: 20, fontSize: 14 }}>記録がありません</div>
+            ) : sortedLogs.map(log => {
+              const subj = findSubject(log.subject);
+              const isSel = selectedIds.has(log.id);
+              if (editingId === log.id) {
+                return (
+                  <div key={log.id} style={{ background: T.formBg, borderRadius: 12, padding: 14, marginBottom: 8, border: `2px solid ${T.accent}` }}>
+                    <div style={{ marginBottom: 8 }}>
+                      <div style={{ marginBottom: 8 }}><label style={{...labelStyle, fontSize: 10}}>日付</label><input type="date" value={editForm.date} onChange={e => setEditForm({...editForm, date: e.target.value})} style={{...inputStyle, padding: "8px 10px", fontSize: 13}} /></div>
+                      <div style={{ marginBottom: 8 }}><label style={{...labelStyle, fontSize: 10}}>科目</label><SubjectSelect value={editForm.subject} onChange={v => setEditForm({...editForm, subject: v})} style={{...inputStyle, padding: "8px 10px", fontSize: 13}} /></div>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                        <div><label style={{...labelStyle, fontSize: 10}}>時間</label>
+                          <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                            <input type="number" min="0" max="23" value={editForm.hours} onChange={e => setEditForm({...editForm, hours: parseInt(e.target.value)||0})} style={{...inputStyle, width: "50%", textAlign: "center", padding: "8px 4px", fontSize: 13}} /><span style={{ color: T.textMuted, fontSize: 11 }}>h</span>
+                            <input type="number" min="0" max="59" value={editForm.minutes} onChange={e => setEditForm({...editForm, minutes: parseInt(e.target.value)||0})} style={{...inputStyle, width: "50%", textAlign: "center", padding: "8px 4px", fontSize: 13}} /><span style={{ color: T.textMuted, fontSize: 11 }}>m</span>
+                          </div>
+                        </div>
+                        <div><label style={{...labelStyle, fontSize: 10}}>メモ</label><input value={editForm.note} onChange={e => setEditForm({...editForm, note: e.target.value})} style={{...inputStyle, padding: "8px 10px", fontSize: 13}} /></div>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={saveEdit} style={{ flex: 1, padding: 12, border: "none", borderRadius: 12, background: T.accent, color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit", minHeight: 44 }}>保存</button>
+                      <button onClick={() => setEditingId(null)} style={{ flex: 1, padding: 12, border: "none", borderRadius: 12, background: T.card, color: T.textSub, fontWeight: 600, fontSize: 15, cursor: "pointer", fontFamily: "inherit", minHeight: 44 }}>キャンセル</button>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div key={log.id} style={{
+                  background: isSel ? "rgba(0,0,0,0.03)" : T.formBg, borderRadius: 12,
+                  padding: "14px 16px", marginBottom: 8,
+                  borderLeft: `4px solid ${subj?.color || "#6B7280"}`,
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    {selectMode && (
+                      <button onClick={() => toggleSelect(log.id)} style={{
+                        width: 32, height: 32, borderRadius: 8, flexShrink: 0,
+                        border: isSel ? `2px solid ${T.accent}` : `2px solid ${T.inputBorder}`,
+                        background: isSel ? T.accent : "transparent",
+                        cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                        fontSize: 16, color: "#fff", minWidth: 32,
+                      }}>{isSel && "✓"}</button>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <span style={{ fontWeight: 700, color: T.text, fontSize: 14 }}>{subj?.name}</span>
+                        <span style={{ color: T.textSub, fontWeight: 700, fontSize: 14, marginLeft: "auto" }}>{formatTimeShort(log.duration)}</span>
+                      </div>
+                      <div style={{ fontSize: 12, color: T.textMuted, marginTop: 3 }}>
+                        {log.date.replace(/-/g, "/")}{log.note && <span> • {log.note}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  {!selectMode && (
+                    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                      <button onClick={() => startEdit(log)} style={{
+                        flex: 1, padding: "12px 0", borderRadius: 12, minHeight: 44,
+                        border: "none", background: T.card,
+                        color: T.textSub, fontWeight: 600, fontSize: 14,
+                        cursor: "pointer", fontFamily: "inherit",
+                      }}><PencilIcon size={13} /> 編集</button>
+                      <button onClick={() => onDeleteLog(log.id)} style={{
+                        flex: 1, padding: "12px 0", borderRadius: 12, minHeight: 44,
+                        border: "none", background: "rgba(255,59,48,0.08)",
+                        color: "#ef4444", fontWeight: 600, fontSize: 14,
+                        cursor: "pointer", fontFamily: "inherit",
+                      }}><TrashIcon size={14} /> ゴミ箱へ</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* ログゴミ箱 */}
+      <div style={{ background: T.card, borderRadius: 16, padding: 20, marginTop: 20, border: "none", boxShadow: T.shadow }}>
+        <button onClick={() => setShowLogTrash(!showLogTrash)} style={{
+          width: "100%", padding: "12px 0", borderRadius: 12, minHeight: 44,
+          border: "none", background: showLogTrash ? "#fef2f2" : T.formBg,
+          color: showLogTrash ? "#ef4444" : T.textMuted,
+          fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: "inherit",
+        }}><TrashIcon size={14} /> ゴミ箱{logTrash.length > 0 ? ` (${logTrash.length}件)` : ""}{showLogTrash ? " を閉じる" : ""}</button>
+        {showLogTrash && (
+          <div style={{ marginTop: 14 }}>
+            <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 12 }}>削除した記録は2週間後に自動削除されます</div>
+            {logTrash.length === 0 ? (
+              <div style={{ color: T.textMuted, textAlign: "center", padding: 20, fontSize: 14 }}>ゴミ箱は空です</div>
+            ) : logTrash.map(log => {
+              const subj = findSubject(log.subject);
+              const days = Math.max(0, 14 - Math.floor((Date.now() - log.deletedAt) / (24*60*60*1000)));
+              return (
+                <div key={log.id} style={{ background: T.formBg, borderRadius: 12, padding: "14px 16px", marginBottom: 8, borderLeft: `4px solid ${subj?.color || "#6B7280"}`, opacity: 0.7 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <span style={{ fontWeight: 700, color: T.textMuted, fontSize: 14, textDecoration: "line-through" }}>{subj?.name}</span>
+                    <span style={{ color: T.textMuted, fontWeight: 700, fontSize: 14, marginLeft: "auto" }}>{formatTimeShort(log.duration)}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                    <span style={{ fontSize: 12, color: T.textMuted }}>{log.date.replace(/-/g, "/")}{log.note && ` • ${log.note}`}</span>
+                    <span style={{ fontSize: 11, color: days <= 3 ? "#ef4444" : T.textMuted, marginLeft: "auto" }}>残り{days}日</span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => onRestoreLog(log.id)} style={{
+                      flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                      border: "none", background: T.card,
+                      color: T.accent, fontWeight: 600, fontSize: 13,
+                      cursor: "pointer", fontFamily: "inherit",
+                    }}>↩ 復元</button>
+                    {confirmLogDeleteId === log.id ? (
+                      <div style={{ flex: 1, display: "flex", gap: 4 }}>
+                        <button onClick={() => { onPermanentDeleteLog(log.id); setConfirmLogDeleteId(null); }} style={{
+                          flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                          border: "none", background: T.red, color: "#fff", fontWeight: 600, fontSize: 12,
+                          cursor: "pointer", fontFamily: "inherit",
+                        }}>削除する</button>
+                        <button onClick={() => setConfirmLogDeleteId(null)} style={{
+                          flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                          border: "none", background: T.barBg, color: T.textSub, fontWeight: 600, fontSize: 12,
+                          cursor: "pointer", fontFamily: "inherit",
+                        }}>やめる</button>
+                      </div>
+                    ) : (
+                      <button onClick={() => setConfirmLogDeleteId(log.id)} style={{
+                        flex: 1, padding: "10px 0", borderRadius: 10, minHeight: 40,
+                        border: "none", background: "rgba(255,59,48,0.08)",
+                        color: "#ef4444", fontWeight: 600, fontSize: 13,
+                        cursor: "pointer", fontFamily: "inherit",
+                      }}>完全に削除</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {logTrash.length > 0 && (
+              confirmEmptyLog ? (
+                <div style={{ marginTop: 8, background: "rgba(255,59,48,0.06)", borderRadius: 12, padding: 16 }}>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 8, textAlign: "center" }}>本当にゴミ箱を空にしますか？</div>
+                  <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 12, textAlign: "center" }}>この操作は取り消せません</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => setConfirmEmptyLog(false)} style={{
+                      flex: 1, padding: "12px 0", borderRadius: 10,
+                      border: "none", background: T.barBg, color: T.textSub, fontWeight: 600, fontSize: 14,
+                      cursor: "pointer", fontFamily: "inherit",
+                    }}>やめる</button>
+                    <button onClick={() => { onEmptyLogTrash(); setConfirmEmptyLog(false); }} style={{
+                      flex: 1, padding: "12px 0", borderRadius: 10,
+                      border: "none", background: T.red, color: "#fff", fontWeight: 600, fontSize: 14,
+                      cursor: "pointer", fontFamily: "inherit",
+                    }}>空にする</button>
+                  </div>
+                </div>
+              ) : (
+                <button onClick={() => setConfirmEmptyLog(true)} style={{
+                  width: "100%", marginTop: 8, padding: "14px 0", borderRadius: 12, minHeight: 48,
+                  border: "none", background: "rgba(255,59,48,0.08)",
+                  color: "#ef4444", fontWeight: 700, fontSize: 14,
+                  cursor: "pointer", fontFamily: "inherit",
+                }}>ゴミ箱を空にする</button>
+              )
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+function StudyManager() {
+  const [tab, setTab] = useState("calendar");
+  const [selectedDate, setSelectedDate] = useState(getToday());
+  const [schedules, setSchedules] = useState(() => loadData("study_schedules", []));
+  const [studyLogs, setStudyLogs] = useState(() => loadData("study_logs", []));
+  const [goals, setGoals] = useState(() => loadData("study_goals", []));
+  const [todos, setTodos] = useState(() => loadData("study_todos", []));
+  const [todoTrash, setTodoTrash] = useState(() => {
+    // 2週間超えたゴミを自動削除
+    const raw = loadData("study_todo_trash", []);
+    const twoWeeksAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const alive = raw.filter(t => t.deletedAt > twoWeeksAgo);
+    if (alive.length !== raw.length) saveData("study_todo_trash", alive);
+    return alive;
+  });
+  const [logTrash, setLogTrash] = useState(() => {
+    const raw = loadData("study_log_trash", []);
+    const twoWeeksAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const alive = raw.filter(t => t.deletedAt > twoWeeksAgo);
+    if (alive.length !== raw.length) saveData("study_log_trash", alive);
+    return alive;
+  });
+
+  useEffect(() => saveData("study_schedules", schedules), [schedules]);
+  useEffect(() => saveData("study_logs", studyLogs), [studyLogs]);
+  useEffect(() => saveData("study_goals", goals), [goals]);
+  useEffect(() => saveData("study_todos", todos), [todos]);
+  useEffect(() => saveData("study_todo_trash", todoTrash), [todoTrash]);
+  useEffect(() => saveData("study_log_trash", logTrash), [logTrash]);
+
+  // Todo: チェック→ゴミ箱、ゴミ箱から復元/完全削除
+  const trashTodo = (id) => {
+    const todo = todos.find(t => t.id === id);
+    if (!todo) return;
+    setTodos(prev => prev.filter(t => t.id !== id));
+    setTodoTrash(prev => [...prev, { ...todo, deletedAt: Date.now() }]);
+  };
+  const restoreTodo = (id) => {
+    const item = todoTrash.find(t => t.id === id);
+    if (!item) return;
+    const { deletedAt, ...todo } = item;
+    setTodoTrash(prev => prev.filter(t => t.id !== id));
+    setTodos(prev => [...prev, todo]);
+  };
+  const permanentDeleteTodo = (id) => setTodoTrash(prev => prev.filter(t => t.id !== id));
+  const emptyTrash = () => setTodoTrash([]);
+
+  // ログ削除 → ゴミ箱へ（復習スケジュールも連動削除）
+  const deleteLog = (logId) => {
+    const log = studyLogs.find(l => l.id === logId);
+    const relatedSchedules = schedules.filter(s => s.sourceLogId === logId);
+    if (log) setLogTrash(prev => [...prev, { ...log, deletedAt: Date.now(), _savedSchedules: relatedSchedules }]);
+    setStudyLogs(prev => prev.filter(l => l.id !== logId));
+    setSchedules(prev => prev.filter(s => s.sourceLogId !== logId));
+  };
+  const bulkDeleteLogs = (logIds) => {
+    const idSet = new Set(logIds);
+    const trashed = studyLogs.filter(l => idSet.has(l.id)).map(l => ({
+      ...l, deletedAt: Date.now(),
+      _savedSchedules: schedules.filter(s => s.sourceLogId === l.id),
+    }));
+    setLogTrash(prev => [...prev, ...trashed]);
+    setStudyLogs(prev => prev.filter(l => !idSet.has(l.id)));
+    setSchedules(prev => prev.filter(s => !idSet.has(s.sourceLogId)));
+  };
+  const restoreLog = (id) => {
+    const item = logTrash.find(t => t.id === id);
+    if (!item) return;
+    const { deletedAt, _savedSchedules, ...log } = item;
+    setLogTrash(prev => prev.filter(t => t.id !== id));
+    setStudyLogs(prev => [...prev, log]);
+    if (_savedSchedules && _savedSchedules.length > 0) {
+      setSchedules(prev => [...prev, ..._savedSchedules]);
+    }
+  };
+  const permanentDeleteLog = (id) => setLogTrash(prev => prev.filter(t => t.id !== id));
+  const emptyLogTrash = () => setLogTrash([]);
+
+  return (
+    <div style={{ minHeight: "100vh", background: T.bg, color: T.text, fontFamily: "-apple-system, 'SF Pro Display', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" }}>
+      <style>{`
+        input[type="time"], input[type="date"] { -webkit-appearance: none; text-align: center; overflow: hidden; }
+        input[type="time"]::-webkit-date-and-time-value,
+        input[type="date"]::-webkit-date-and-time-value { text-align: center; padding: 0; }
+        input[type="time"]::-webkit-inner-spin-button,
+        input[type="time"]::-webkit-calendar-picker-indicator,
+        input[type="date"]::-webkit-inner-spin-button,
+        input[type="date"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; }
+        button:active { opacity: 0.7; transform: scale(0.97); }
+        button { transition: all 0.15s ease; }
+        * { -webkit-tap-highlight-color: transparent; }
+        ::selection { background: rgba(52,199,89,0.2); }
+      `}</style>
+      <div style={{ maxWidth: 480, margin: "0 auto", padding: "20px 16px 40px" }}>
+        <div style={{ textAlign: "center", marginBottom: 20 }}>
+          <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, letterSpacing: -0.3, color: T.text }}>Study Planner</h1>
+          <p style={{ color: T.textMuted, fontSize: 12, margin: "6px 0 0", fontWeight: 400 }}>勉強スケジュール・時間・目標管理</p>
+        </div>
+        <TabBar active={tab} onChange={setTab} />
+        {tab === "calendar" && <Calendar schedules={schedules} studyLogs={studyLogs} selectedDate={selectedDate} onSelectDate={setSelectedDate} onAddSchedule={s => setSchedules(prev => [...prev, s])} onDeleteSchedule={id => setSchedules(prev => prev.filter(s => s.id !== id))} onUpdateSchedule={(id, updates) => setSchedules(prev => prev.map(s => s.id === id ? {...s, ...updates} : s))} />}
+        {tab === "timer" && <Timer onSaveLog={log => setStudyLogs(prev => [...prev, log])} onAddSchedules={arr => setSchedules(prev => [...prev, ...arr])} />}
+        {tab === "todo" && <TodoList todos={todos} onAddTodo={t => setTodos(prev => [...prev, t])} onTrashTodo={trashTodo} onDeleteTodo={id => setTodos(prev => prev.filter(t => t.id !== id))} onUpdateTodo={(id, u) => setTodos(prev => prev.map(t => t.id === id ? {...t, ...u} : t))} onReorderTodo={(id, toIdx) => {
+          setTodos(prev => {
+            const target = prev.find(x => x.id === id);
+            if (!target) return prev;
+            const tCat = target.category || "always";
+            const catItems = prev.filter(t => (t.category || "always") === tCat);
+            const fromIdx = catItems.findIndex(t => t.id === id);
+            if (fromIdx === toIdx || toIdx < 0 || toIdx >= catItems.length) return prev;
+            const reordered = [...catItems];
+            const [moved] = reordered.splice(fromIdx, 1);
+            reordered.splice(toIdx, 0, moved);
+            const reorderedIds = new Set(reordered.map(t => t.id));
+            const others = prev.filter(t => !reorderedIds.has(t.id));
+            const result = [];
+            let ri = 0;
+            for (const t of prev) {
+              if (reorderedIds.has(t.id)) { result.push(reordered[ri++]); }
+              else { result.push(t); }
+            }
+            return result;
+          });
+        }} trash={todoTrash} onRestoreTodo={restoreTodo} onPermanentDelete={permanentDeleteTodo} onEmptyTrash={emptyTrash} schedules={schedules} />}
+        {tab === "goals" && <Goals goals={goals} onAddGoal={g => setGoals([...goals, g])} onToggleGoal={id => setGoals(goals.map(g => g.id === id ? {...g, completed: !g.completed} : g))} onDeleteGoal={id => setGoals(goals.filter(g => g.id !== id))} />}
+        {tab === "stats" && <Stats studyLogs={studyLogs} goals={goals} onAddLog={log => setStudyLogs(prev => [...prev, log])} onUpdateLog={(id, u) => setStudyLogs(studyLogs.map(l => l.id === id ? {...l, ...u} : l))} onDeleteLog={deleteLog} onBulkDeleteLogs={bulkDeleteLogs} logTrash={logTrash} onRestoreLog={restoreLog} onPermanentDeleteLog={permanentDeleteLog} onEmptyLogTrash={emptyLogTrash} />}
+      </div>
+    </div>
+  );
+}
+
+// Render
+ReactDOM.createRoot(document.getElementById('root')).render(<StudyManager />);
+  </script>
+  <script>
+    // PWA Service Worker登録
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+  </script>
+</body>
+</html>
